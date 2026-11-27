@@ -1,6 +1,7 @@
 export { LandingPage } from './LandingPage';
 export { LoginPage } from './auth/LoginPage';
 export { SignupPage } from './auth/SignupPage';
+export { VerifyEmailPage } from './auth/VerifyEmailPage';
 export { ForgotPasswordPage } from './auth/ForgotPasswordPage';
 export { OverviewPage } from './workspace/OverviewPage';
 export { AssistantPage } from './workspace/AssistantPage';
