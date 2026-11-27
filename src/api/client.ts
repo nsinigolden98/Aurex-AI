@@ -1,6 +1,6 @@
 /** Shared API client for documented Aurex backend endpoints. */
 const configuredBase = import.meta.env.VITE_API_BASE as string | undefined;
-export const API_BASE = configuredBase?.replace(/\/+$/, '') ?? '';
+export const API_BASE = configuredBase?.replace(/\\/+$/, '') ?? '';
 
 function readCookie(...names: string[]): string | undefined {
   for (const name of names) {
@@ -24,11 +24,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const hasBody = init.body !== undefined && init.body !== null;
   if (hasBody && typeof init.body === 'string' && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const method = (init.method ?? 'GET').toUpperCase();
+
+  // The deployed backend issues a cookie named csrf_token. Send its value in
+  // common CSRF header spellings until the backend's exact header is confirmed.
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrf = readCookie('XSRF-TOKEN', 'csrftoken');
-    if (csrf && !headers.has('X-XSRF-TOKEN')) headers.set('X-XSRF-TOKEN', csrf);
-    if (csrf && !headers.has('X-CSRFToken')) headers.set('X-CSRFToken', csrf);
+    const csrf = readCookie('csrf_token', 'XSRF-TOKEN', 'csrftoken');
+    if (csrf) {
+      if (!headers.has('X-CSRF-Token')) headers.set('X-CSRF-Token', csrf);
+      if (!headers.has('X-CSRFToken')) headers.set('X-CSRFToken', csrf);
+      if (!headers.has('X-XSRF-TOKEN')) headers.set('X-XSRF-TOKEN', csrf);
+    }
   }
+
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   let response: Response;
   try {
@@ -57,6 +64,6 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 }
 
 export async function ensureCsrf(): Promise<void> {
-  // The backend's documented CSRF endpoint establishes any required cookie/session state.
+  // This endpoint sets the CSRF cookie; credentials ensure browser cookie handling.
   await apiRequest<{message:string}>('/api/v1/auth/csrf/', { method: 'GET' });
 }
