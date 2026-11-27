@@ -1,6 +1,6 @@
 /** Shared API client for documented Aurex backend endpoints. */
 const configuredBase = import.meta.env.VITE_API_BASE as string | undefined;
-export const API_BASE = configuredBase?.replace(/\\/+$/, '') ?? '';
+export const API_BASE = configuredBase?.replace(/\/+$/, '') ?? '';
 
 function readCookie(...names: string[]): string | undefined {
   for (const name of names) {
