@@ -126,3 +126,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   return payload as T;
 }
+
+
+/**
+ * Build the documented notifications WebSocket URL. The backend OpenAPI
+ * contract exposes GET /api/v1/notifications/ws/ and authenticates the
+ * WebSocket connection with the access_token cookie.
+ */
+export function notificationsWebSocketUrl(): string {
+  if (!API_BASE) {
+    throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
+  }
+
+  const url = new URL('/api/v1/notifications/ws/', API_BASE);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
+}
