@@ -4,5 +4,50 @@ export type SignalStatus = 'ACTIVE' | 'HIT TP' | 'STOPPED' | 'EXPIRED';
 export interface TradingSignal { id: string; pair: string; direction: SignalDirection; timeframe: string; entry: number; stopLoss: number; takeProfits: number[]; confidence: number; strategy: string; rationale: string; createdAt: string; status: SignalStatus; riskReward: string; }
 export interface Strategy { id: string; name: string; description: string; category: string; enabled: boolean; }
 export interface PriceAlert { id: string; pair: string; condition: 'above' | 'below'; price: number; enabled: boolean; }
-export interface JournalEntry { id: string; pair: string; direction: SignalDirection; result: 'WIN' | 'LOSS' | 'BREAKEVEN'; pnl: number; notes: string; date: string; }
+export interface TradingJournalEntry {
+  id: string;
+  instrument: string;
+  outcome: string;
+  amount: string;
+  currency: string;
+  note?: string | null;
+  created_at: string;
+}
+export interface TradingJournalListResponse {
+  entries: TradingJournalEntry[];
+  page: number;
+  per_page: number;
+  total: number;
+  total_pages: number;
+}
+export interface EconomicCalendarEvent {
+  event: string;
+  country: string;
+  time: string;
+  impact: string;
+  actual?: number | null;
+  estimate?: number | null;
+  prev?: number | null;
+  unit?: string | null;
+}
+export interface EconomicCalendarResponse {
+  from: string;
+  to: string;
+  events: EconomicCalendarEvent[];
+  country_metadata?: {
+    code2?: string | null;
+    code3?: string | null;
+    code_no?: string | null;
+    country?: string | null;
+    country_risk_premium?: number | null;
+    currency?: string | null;
+    currency_code?: string | null;
+    default_spread?: number | null;
+    equity_risk_premium?: number | null;
+    logo?: string | null;
+    rating?: string | null;
+    region?: string | null;
+    sub_region?: string | null;
+  } | null;
+}
 export interface RiskSettings { riskPerTrade: number; dailyLossLimit: number; maxOpenTrades: number; maxDrawdown: number; paperTrading: boolean; }
