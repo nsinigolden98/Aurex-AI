@@ -51,14 +51,8 @@ export function NotificationsPage() {
     if (!quiet) setRefreshing(true);
     setError('');
     try {
-      const first = await apiRequest<NotificationListResponse>('/api/v1/notifications/?page=1&per_page=100');
-      const collected = Array.isArray(first.notifications) ? [...first.notifications] : [];
-      const lastPage = Math.max(1, first.total_pages || 1);
-      for (let page = 2; page <= lastPage; page += 1) {
-        const next = await apiRequest<NotificationListResponse>(`/api/v1/notifications/?page=${page}&per_page=100`);
-        if (Array.isArray(next.notifications)) collected.push(...next.notifications);
-      }
-      if (mounted.current) setItems(collected);
+      const result = await apiRequest<NotificationListResponse>('/api/v1/notifications/?page=1&per_page=100');
+      if (mounted.current) setItems(Array.isArray(result.notifications) ? result.notifications : []);
     } catch (err) {
       if (mounted.current) setError(readableError(err));
     } finally {
