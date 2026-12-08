@@ -61,8 +61,13 @@ export function SupportPage() {
     if (!quiet) setRefreshing(true);
     setError('');
     try {
-      const result = await apiRequest<TicketListResponse>('/api/v1/support/?page=1&per_page=100');
-      const nextTickets = Array.isArray(result.tickets) ? result.tickets : [];
+      const first = await apiRequest<TicketListResponse>('/api/v1/support/?page=1&per_page=100');
+      const nextTickets = Array.isArray(first.tickets) ? [...first.tickets] : [];
+      const lastPage = Math.max(1, first.total_pages || 1);
+      for (let page = 2; page <= lastPage; page += 1) {
+        const next = await apiRequest<TicketListResponse>(`/api/v1/support/?page=${page}&per_page=100`);
+        if (Array.isArray(next.tickets)) nextTickets.push(...next.tickets);
+      }
       setTickets(nextTickets);
     } catch (err) {
       setError(errorText(err));
@@ -80,7 +85,7 @@ export function SupportPage() {
     setSuccess('');
     try {
       const detail = await apiRequest<SupportTicket>(`/api/v1/support/${encodeURIComponent(ticket.id)}/`);
-      setSelected(detail);
+      setSelected((current) => current?.id === ticket.id ? detail : current);
     } catch (err) {
       setError(errorText(err));
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarDays, Clock3, RefreshCw, Search } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Panel } from '@/components/common/Panel';
@@ -40,6 +40,7 @@ export function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
 
   const loadEvents = useCallback(async (filters: {
     from?: string;
@@ -48,6 +49,7 @@ export function CalendarPage() {
     event?: string;
     impact?: string;
   } = {}) => {
+    const currentRequest = ++requestId.current;
     setRefreshing(true);
     setError('');
     const params = new URLSearchParams();
@@ -62,15 +64,19 @@ export function CalendarPage() {
       const result = await apiRequest<EconomicCalendarResponse>(
         `/api/v1/economic-calendar/${query ? `?${query}` : ''}`,
       );
+      if (currentRequest !== requestId.current) return;
       setEvents(Array.isArray(result.events) ? result.events : []);
       setRange({ from: result.from, to: result.to });
     } catch (err) {
+      if (currentRequest !== requestId.current) return;
       setError(errorText(err));
       setEvents([]);
       setRange(null);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (currentRequest === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
