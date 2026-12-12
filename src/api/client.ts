@@ -1,4 +1,4 @@
-/** Shared API client for the documented Aurex backend endpoints. */
+/** Shared API client for the documented Aurex AI backend endpoints. */
 const configuredBase = import.meta.env.VITE_API_BASE as string | undefined;
 export const API_BASE = configuredBase?.replace(/\/+$/, '') ?? '';
 
@@ -25,7 +25,7 @@ function getMessage(payload: unknown, status: number): string {
   }
 
   if (status === 401) return 'Your session is not authenticated or has expired.';
-  if (status === 403) return 'The backend rejected this request. Check your session and CSRF configuration.';
+  if (status === 403) return 'The backend rejected this request. Check your account permissions and security settings.';
   return `Request failed (${status}).`;
 }
 
@@ -48,16 +48,17 @@ async function readPayload(response: Response): Promise<unknown> {
   }
 }
 
-/**
- * The backend issues a csrf_token cookie AND returns the same token in the
- * JSON response. Because the frontend and API are on different domains,
- * frontend JavaScript cannot read the API-domain cookie; use the JSON token
- * for the required X-CSRF-Token double-submit header instead.
+/*
+ * The documented CSRF endpoint issues a cookie and its response schema only
+ * guarantees a message. Keep the cookie in the browser: never try to extract
+ * or store authentication tokens in JavaScript. credentials:'include' sends
+ * the cookies on subsequent API requests.
  */
-let csrfInFlight: Promise<string> | null = null;
-let csrfToken: string | null = null;
+let csrfInFlight: Promise<void> | null = null;
+let refreshInFlight: Promise<boolean> | null = null;
 
-const PUBLIC_AUTH_PATHS = new Set([
+const AUTH_PATHS = new Set([
+  '/api/v1/auth/csrf/',
   '/api/v1/auth/signup/',
   '/api/v1/auth/login/',
   '/api/v1/auth/confirm-otp/',
@@ -65,14 +66,14 @@ const PUBLIC_AUTH_PATHS = new Set([
   '/api/v1/auth/forgot-password/',
   '/api/v1/auth/reset-password/',
   '/api/v1/auth/google/',
+  '/api/v1/auth/logout/',
+  '/api/v1/auth/refresh/',
 ]);
 
-export async function ensureCsrf(): Promise<string> {
+export async function ensureCsrf(): Promise<void> {
   if (!API_BASE) {
     throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
   }
-
-  if (csrfToken) return csrfToken;
   if (csrfInFlight) return csrfInFlight;
 
   csrfInFlight = (async () => {
@@ -85,31 +86,43 @@ export async function ensureCsrf(): Promise<string> {
         headers: { Accept: 'application/json' },
       });
     } catch {
-      throw new ApiError('Unable to reach the backend while preparing the CSRF token.', 0);
+      throw new ApiError('Unable to reach the backend while preparing the security cookie.', 0);
     }
 
     const payload = await readPayload(response);
     if (!response.ok) {
       throw new ApiError(getMessage(payload, response.status), response.status, payload);
     }
-
-    const token =
-      typeof payload === 'object' && payload !== null &&
-      'csrf_token' in payload && typeof (payload as { csrf_token?: unknown }).csrf_token === 'string'
-        ? (payload as { csrf_token: string }).csrf_token
-        : '';
-
-    if (!token) {
-      throw new ApiError('The backend CSRF response did not include the expected csrf_token value.', response.status, payload);
-    }
-
-    csrfToken = token;
-    return token;
   })().finally(() => {
     csrfInFlight = null;
   });
 
   return csrfInFlight;
+}
+
+async function refreshSession(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    try {
+      await ensureCsrf();
+      const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      // The documented refresh response is a message; refreshed auth cookies
+      // are managed by the browser and are not read by the frontend.
+      await readPayload(response);
+      return response.ok;
+    } catch {
+      return false;
+    }
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+
+  return refreshInFlight;
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -120,19 +133,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const method = (init.method ?? 'GET').toUpperCase();
   const isUnsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const isPublicAuthRequest = PUBLIC_AUTH_PATHS.has(normalizedPath.split('?')[0]);
-
-  // Public authentication endpoints are explicitly exempted by the backend.
-  // All other state-changing requests must send the matching double-submit token.
+  const endpoint = normalizedPath.split('?')[0];
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  const hasBody = init.body !== undefined && init.body !== null;
-  if (hasBody && typeof init.body === 'string' && !headers.has('Content-Type')) {
+
+  if (init.body !== undefined && init.body !== null && typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (isUnsafeMethod && !isPublicAuthRequest) {
-    headers.set('X-CSRF-Token', await ensureCsrf());
+  // Ask the documented endpoint to issue/refresh the CSRF cookie before
+  // state-changing requests. The browser attaches cookies automatically.
+  if (isUnsafeMethod && endpoint !== '/api/v1/auth/csrf/') {
+    await ensureCsrf();
   }
 
   const send = async (): Promise<Response> => {
@@ -149,21 +161,18 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   };
 
   let response = await send();
-  let payload = await readPayload(response);
 
-  // If the server reports the specific CSRF mismatch, obtain a fresh cookie/token
-  // pair and retry once. Do not retry unrelated permission-denied responses.
-  const csrfRejected =
-    response.status === 403 && typeof payload === 'object' && payload !== null &&
-    'message' in payload && (payload as { message?: unknown }).message === 'Invalid or missing CSRF token';
-
-  if (isUnsafeMethod && !isPublicAuthRequest && csrfRejected) {
-    csrfToken = null;
-    headers.set('X-CSRF-Token', await ensureCsrf());
+  // Refresh once for expired authenticated sessions. Do not refresh public
+  // auth calls or recurse on the refresh endpoint itself.
+  if (
+    response.status === 401 &&
+    !AUTH_PATHS.has(endpoint) &&
+    await refreshSession()
+  ) {
     response = await send();
-    payload = await readPayload(response);
   }
 
+  const payload = await readPayload(response);
   if (!response.ok) {
     throw new ApiError(getMessage(payload, response.status), response.status, payload);
   }
@@ -171,11 +180,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return payload as T;
 }
 
-/**
- * Build the documented notifications WebSocket URL. The backend OpenAPI
- * contract exposes GET /api/v1/notifications/ws/ and authenticates the
- * WebSocket connection with the access_token cookie.
- */
+/** WebSocket authentication uses the browser's access_token cookie. */
 export function notificationsWebSocketUrl(): string {
   if (!API_BASE) {
     throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
