@@ -27,6 +27,12 @@ This patch connects the Economic Calendar and Trading Journal pages to the docum
 
 Notifications, Support, and the existing authentication/profile flow already call documented backend endpoints in the supplied project. They were audited and are not rewritten in this patch.
 
+## Price alerts and risk management
+
+- `src/pages/workspace/AlertsPage.tsx` now uses `/api/v1/analysis/price-alert/` for create, list, enable/disable and delete. Instruments are Finnhub-compatible symbols.
+- `src/pages/workspace/RiskPage.tsx` now uses `/api/v1/analysis/risk-management/` for read and save (PATCH, falling back to POST when no settings exist yet).
+- `src/services/analysis.service.ts` and matching types were added for these endpoints.
+
 ## Intentionally not connected
 
 The supplied OpenAPI document does not expose customer-facing endpoints for live market quotes, signal generation, strategy management, price alerts, risk settings, MT5, automation, or backtesting. Those demo modules remain untouched. The `/signals` calls in `src/services/trading.service.ts` are not part of the supplied OpenAPI contract and are not used to invent a backend integration here.

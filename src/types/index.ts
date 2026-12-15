@@ -4,6 +4,23 @@ export type SignalStatus = 'ACTIVE' | 'HIT TP' | 'STOPPED' | 'EXPIRED';
 export interface TradingSignal { id: string; pair: string; direction: SignalDirection; timeframe: string; entry: number; stopLoss: number; takeProfits: number[]; confidence: number; strategy: string; rationale: string; createdAt: string; status: SignalStatus; riskReward: string; }
 export interface Strategy { id: string; name: string; description: string; category: string; enabled: boolean; }
 export interface PriceAlert { id: string; pair: string; condition: 'above' | 'below'; price: number; enabled: boolean; }
+export interface PriceAlertRecord {
+  id: string;
+  instrument: string;
+  target_price: number;
+  condition: 'price-rises-above' | 'price-falls-below';
+  enable: boolean;
+  triggered_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface PriceAlertListResponse { items: PriceAlertRecord[]; total: number }
+export interface RiskManagementSettings {
+  risk_per_trade: number;
+  daily_loss_limit: number;
+  max_drawdown: number;
+  max_open_trade: number;
+}
 export interface TradingJournalEntry {
   id: string;
   instrument: string;
