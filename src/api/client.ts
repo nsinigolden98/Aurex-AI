@@ -32,13 +32,20 @@ async function readPayload(response: Response): Promise<unknown> {
   try { return await response.text(); } catch { return null; }
 }
 
+function getCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  const part = document.cookie.split('; ').find((item) => item.startsWith(prefix));
+  return part ? decodeURIComponent(part.slice(prefix.length)) : null;
+}
+
 let csrfInFlight: Promise<void> | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 
 /**
  * The documented CSRF endpoint issues a cookie and returns { message }.
  * The browser handles the cookie; this client does not expect a csrf_token
- * JSON field or attempt to read the HTTP-only authentication cookies.
+ * JSON field. Authentication cookies are readable only in the temporary
+ * cross-origin compatibility mode and are sent explicitly as headers.
  */
 export async function ensureCsrf(): Promise<void> {
   if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
@@ -80,8 +87,11 @@ async function refreshSession(): Promise<boolean> {
   refreshInFlight = (async () => {
     try {
       await ensureCsrf();
+      const refreshToken = getCookie('refresh_token');
+      const headers = new Headers({ Accept: 'application/json' });
+      if (refreshToken) headers.set('X-Refresh-Token', refreshToken);
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
-        method: 'POST', credentials: 'include', headers: { Accept: 'application/json' },
+        method: 'POST', credentials: 'include', headers,
       });
       return response.ok;
     } catch { return false; }
@@ -97,6 +107,10 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const authPath = AUTH_PATHS.has(normalizedPath.split('?')[0]);
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
+  if (!headers.has('Authorization')) {
+    const accessToken = getCookie('access_token');
+    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  }
   if (init.body !== undefined && init.body !== null && typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
