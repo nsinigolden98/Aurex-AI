@@ -66,6 +66,15 @@ const AUTH_PATHS = new Set([
   '/api/v1/auth/refresh/', '/api/v1/auth/logout/',
 ]);
 
+// These backend auth endpoints are public and CSRF-exempt. Calling
+// /auth/csrf/ before them is unnecessary and makes login depend on an
+// extra network round trip that can fail independently.
+const CSRF_EXEMPT_PATHS = new Set([
+  '/api/v1/auth/login/', '/api/v1/auth/signup/', '/api/v1/auth/confirm-otp/',
+  '/api/v1/auth/resend-otp/', '/api/v1/auth/forgot-password/',
+  '/api/v1/auth/reset-password/', '/api/v1/auth/google/',
+]);
+
 async function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
@@ -92,8 +101,15 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set('Content-Type', 'application/json');
   }
 
-  // Obtain the documented CSRF cookie before state-changing calls, including auth.
-  if (isUnsafeMethod && normalizedPath !== '/api/v1/auth/csrf/') await ensureCsrf();
+  // Obtain the CSRF cookie before protected state-changing calls. Public auth
+  // endpoints are exempt on the backend and must not depend on this request.
+  if (
+    isUnsafeMethod &&
+    normalizedPath !== '/api/v1/auth/csrf/' &&
+    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0])
+  ) {
+    await ensureCsrf();
+  }
 
   const send = async (): Promise<Response> => {
     try {

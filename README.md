@@ -7,10 +7,14 @@ A file-by-file React + TypeScript frontend project. The folder organization and 
 - npm
 
 ## Run locally
+Copy `.env.example` to `.env` and point `VITE_API_BASE` at the backend API origin, then:
+
 ```bash
 npm install
 npm run dev
 ```
+
+The frontend and backend are configured separately; `VITE_API_BASE` must not be the frontend website origin.
 
 ## Production build
 ```bash

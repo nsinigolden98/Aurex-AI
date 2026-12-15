@@ -5,16 +5,16 @@ This patch connects the Economic Calendar and Trading Journal pages to the docum
 ## Updated files
 
 - `src/pages/workspace/CalendarPage.tsx`
-  - Reads `GET /api/v1/economic-calendar/` through the shared API client.
+  - Reads `GET /api/v1/analysis/economic-calendar/` through the shared API client.
   - Uses only the documented `from`, `to`, `country`, `event`, and `impact` query parameters.
   - Displays provider-supplied release time, country, event, impact, actual, estimate, previous value, and unit.
   - Includes loading, empty, refresh, and backend-error states.
   - Leaves the timestamp in the provider's supplied timezone/string because the OpenAPI contract does not specify a timezone conversion rule.
 
 - `src/pages/workspace/JournalPage.tsx`
-  - Reads `GET /api/v1/trading-journal/` with documented pagination.
+  - Reads `GET /api/v1/analysis/trading-journal/` with documented pagination.
   - Creates entries using only `instrument`, `outcome`, `amount`, `currency`, and `note` from the documented request schema.
-  - Deletes entries using `DELETE /api/v1/trading-journal/{id}/`.
+  - Deletes entries using `DELETE /api/v1/analysis/trading-journal/{id}/`.
   - Handles loading, empty, errors, create/delete feedback, and pagination.
 
 - `src/types/index.ts`

@@ -46,7 +46,7 @@ export function JournalPage() {
     setError('');
     try {
       const result = await apiRequest<TradingJournalListResponse>(
-        `/api/v1/trading-journal/?page=${targetPage}&per_page=${PAGE_SIZE}`,
+        `/api/v1/analysis/trading-journal/?page=${targetPage}&per_page=${PAGE_SIZE}`,
       );
       setEntries(Array.isArray(result.entries) ? result.entries : []);
       setTotal(result.total);
@@ -78,7 +78,7 @@ export function JournalPage() {
     setError('');
     setSuccess('');
     try {
-      const created = await apiRequest<TradingJournalEntry>('/api/v1/trading-journal/', {
+      const created = await apiRequest<TradingJournalEntry>('/api/v1/analysis/trading-journal/', {
         method: 'POST',
         body: JSON.stringify({
           instrument: cleanInstrument,
@@ -116,7 +116,7 @@ export function JournalPage() {
     setError('');
     setSuccess('');
     try {
-      await apiRequest<void>(`/api/v1/trading-journal/${encodeURIComponent(entry.id)}/`, { method: 'DELETE' });
+      await apiRequest<void>(`/api/v1/analysis/trading-journal/${encodeURIComponent(entry.id)}/`, { method: 'DELETE' });
       setSuccess('Journal entry deleted.');
       if (entries.length === 1 && page > 1) {
         setPage((current) => current - 1);

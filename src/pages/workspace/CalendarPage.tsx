@@ -60,7 +60,7 @@ export function CalendarPage() {
     const query = params.toString();
     try {
       const result = await apiRequest<EconomicCalendarResponse>(
-        `/api/v1/economic-calendar/${query ? `?${query}` : ''}`,
+        `/api/v1/analysis/economic-calendar/${query ? `?${query}` : ''}`,
       );
       setEvents(Array.isArray(result.events) ? result.events : []);
       setRange({ from: result.from, to: result.to });
