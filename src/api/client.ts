@@ -82,10 +82,11 @@ async function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      await ensureCsrf();
       const refreshToken = getRefreshToken();
       const headers = new Headers({ Accept: 'application/json' });
       if (refreshToken) headers.set('X-Refresh-Token', refreshToken);
+      const accessToken = getAccessToken();
+      if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
         method: 'POST', credentials: 'include', headers,
       });
@@ -123,7 +124,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (
     isUnsafeMethod &&
     normalizedPath !== '/api/v1/auth/csrf/' &&
-    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0])
+    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0]) &&
+    !headers.has('Authorization')
   ) {
     await ensureCsrf();
   }
