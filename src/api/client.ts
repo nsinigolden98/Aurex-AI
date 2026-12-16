@@ -154,5 +154,7 @@ export function notificationsWebSocketUrl(): string {
   if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
   const url = new URL('/api/v1/notifications/ws/', API_BASE);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const accessToken = getAccessToken();
+  if (accessToken) url.searchParams.set('access_token', accessToken);
   return url.toString();
 }
