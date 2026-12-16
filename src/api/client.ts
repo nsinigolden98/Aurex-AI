@@ -1,4 +1,6 @@
 /** Shared API client for the documented Aurex AI backend endpoints. */
+import { getAccessToken, getRefreshToken, saveTokens } from './tokens';
+
 const configuredBase = import.meta.env.VITE_API_BASE as string | undefined;
 export const API_BASE = configuredBase?.replace(/\/+$/, '') ?? '';
 
@@ -30,12 +32,6 @@ async function readPayload(response: Response): Promise<unknown> {
     try { return await response.json(); } catch { return null; }
   }
   try { return await response.text(); } catch { return null; }
-}
-
-function getCookie(name: string): string | null {
-  const prefix = `${name}=`;
-  const part = document.cookie.split('; ').find((item) => item.startsWith(prefix));
-  return part ? decodeURIComponent(part.slice(prefix.length)) : null;
 }
 
 let csrfInFlight: Promise<void> | null = null;
@@ -87,12 +83,19 @@ async function refreshSession(): Promise<boolean> {
   refreshInFlight = (async () => {
     try {
       await ensureCsrf();
-      const refreshToken = getCookie('refresh_token');
+      const refreshToken = getRefreshToken();
       const headers = new Headers({ Accept: 'application/json' });
       if (refreshToken) headers.set('X-Refresh-Token', refreshToken);
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
         method: 'POST', credentials: 'include', headers,
       });
+      if (response.ok) {
+        const payload = await readPayload(response);
+        if (payload && typeof payload === 'object') {
+          const data = payload as { access_token?: string; refresh_token?: string };
+          saveTokens(data.access_token, data.refresh_token);
+        }
+      }
       return response.ok;
     } catch { return false; }
   })().finally(() => { refreshInFlight = null; });
@@ -108,7 +111,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (!headers.has('Authorization')) {
-    const accessToken = getCookie('access_token');
+    const accessToken = getAccessToken();
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   }
   if (init.body !== undefined && init.body !== null && typeof init.body === 'string' && !headers.has('Content-Type')) {
