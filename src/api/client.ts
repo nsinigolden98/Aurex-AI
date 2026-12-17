@@ -32,6 +32,12 @@ async function readPayload(response: Response): Promise<unknown> {
   try { return await response.text(); } catch { return null; }
 }
 
+function getCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  const part = document.cookie.split('; ').find((item) => item.startsWith(prefix));
+  return part ? decodeURIComponent(part.slice(prefix.length)) : null;
+}
+
 let csrfInFlight: Promise<void> | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -80,8 +86,11 @@ async function refreshSession(): Promise<boolean> {
   refreshInFlight = (async () => {
     try {
       await ensureCsrf();
+      const headers = new Headers({ Accept: 'application/json' });
+      const csrf = getCookie('csrf_token');
+      if (csrf) headers.set('X-CSRF-Token', csrf);
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
-        method: 'POST', credentials: 'include', headers: { Accept: 'application/json' },
+        method: 'POST', credentials: 'include', headers,
       });
       return response.ok;
     } catch { return false; }
@@ -109,6 +118,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0])
   ) {
     await ensureCsrf();
+    const csrf = getCookie('csrf_token');
+    if (csrf) headers.set('X-CSRF-Token', csrf);
   }
 
   const send = async (): Promise<Response> => {
