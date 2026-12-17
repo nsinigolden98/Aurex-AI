@@ -19,7 +19,7 @@ function getMessage(payload: unknown, status: number): string {
     return (payload as { message: string }).message;
   }
   if (status === 401) return 'Your session is not authenticated or has expired.';
-  if (status === 403) return 'The backend rejected this request. Check your account permissions and CSRF configuration.';
+  if (status === 403) return 'The backend rejected this request. Check your account permissions.';
   return `Request failed (${status}).`;
 }
 
@@ -32,38 +32,7 @@ async function readPayload(response: Response): Promise<unknown> {
   try { return await response.text(); } catch { return null; }
 }
 
-function getCookie(name: string): string | null {
-  const prefix = `${name}=`;
-  const part = document.cookie.split('; ').find((item) => item.startsWith(prefix));
-  return part ? decodeURIComponent(part.slice(prefix.length)) : null;
-}
-
-let csrfInFlight: Promise<void> | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
-
-/**
- * The documented CSRF endpoint issues a cookie and returns { message }.
- * The browser handles the cookie; this client does not expect a csrf_token
- * JSON field or read the HttpOnly authentication cookies.
- */
-export async function ensureCsrf(): Promise<void> {
-  if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
-  if (csrfInFlight) return csrfInFlight;
-  csrfInFlight = (async () => {
-    let response: Response;
-    try {
-      response = await fetch(`${API_BASE}/api/v1/auth/csrf/`, {
-        method: 'GET', credentials: 'include', cache: 'no-store',
-        headers: { Accept: 'application/json' },
-      });
-    } catch {
-      throw new ApiError('Unable to reach the backend while preparing the CSRF cookie.', 0);
-    }
-    const payload = await readPayload(response);
-    if (!response.ok) throw new ApiError(getMessage(payload, response.status), response.status, payload);
-  })().finally(() => { csrfInFlight = null; });
-  return csrfInFlight;
-}
 
 const AUTH_PATHS = new Set([
   '/api/v1/auth/login/', '/api/v1/auth/signup/', '/api/v1/auth/confirm-otp/',
@@ -72,23 +41,11 @@ const AUTH_PATHS = new Set([
   '/api/v1/auth/refresh/', '/api/v1/auth/logout/',
 ]);
 
-// These backend auth endpoints are public and CSRF-exempt. Calling
-// /auth/csrf/ before them is unnecessary and makes login depend on an
-// extra network round trip that can fail independently.
-const CSRF_EXEMPT_PATHS = new Set([
-  '/api/v1/auth/login/', '/api/v1/auth/signup/', '/api/v1/auth/confirm-otp/',
-  '/api/v1/auth/resend-otp/', '/api/v1/auth/forgot-password/',
-  '/api/v1/auth/reset-password/', '/api/v1/auth/google/',
-]);
-
 async function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      await ensureCsrf();
       const headers = new Headers({ Accept: 'application/json' });
-      const csrf = getCookie('csrf_token');
-      if (csrf) headers.set('X-CSRF-Token', csrf);
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
         method: 'POST', credentials: 'include', headers,
       });
@@ -101,25 +58,12 @@ async function refreshSession(): Promise<boolean> {
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
   const method = (init.method ?? 'GET').toUpperCase();
-  const isUnsafeMethod = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const authPath = AUTH_PATHS.has(normalizedPath.split('?')[0]);
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
   if (init.body !== undefined && init.body !== null && typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
-  }
-
-  // Obtain the CSRF cookie before protected state-changing calls. Public auth
-  // endpoints are exempt on the backend and must not depend on this request.
-  if (
-    isUnsafeMethod &&
-    normalizedPath !== '/api/v1/auth/csrf/' &&
-    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0])
-  ) {
-    await ensureCsrf();
-    const csrf = getCookie('csrf_token');
-    if (csrf) headers.set('X-CSRF-Token', csrf);
   }
 
   const send = async (): Promise<Response> => {
