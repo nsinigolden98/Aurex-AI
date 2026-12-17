@@ -45,7 +45,7 @@ export function OverviewPage() {
       <StatCard label="Risk mode" value="Paper trading" change="Live execution disabled" icon={ShieldCheck} />
     </div>
     <div className="overview-grid">
-      <Panel title="EUR/USD market view" subtitle="Backend fallback price series" action={<span className="live-tag"><i /> BACKEND DATA</span>}>
+      <Panel title="EUR/USD market view" subtitle="Indicative price series" action={<span className="live-tag"><i /> BACKEND DATA</span>}>
         <div className="chart-summary"><strong>{mainQuote?.price.toFixed(5) ?? '—'}</strong><span className="positive">+{mainQuote?.change.toFixed(2) ?? '0.00'}% <small>24h</small></span></div>
         <MarketLineChart data={candles} />
       </Panel>

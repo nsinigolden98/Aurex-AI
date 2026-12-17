@@ -41,8 +41,8 @@ export function MarketsPage() {
   const filtered = quotes.filter((item) => `${item.pair} ${item.name}`.toLowerCase().includes(query.toLowerCase()));
 
   return <>
-    <PageHeader title="Market watch" description="Instrument snapshot from the backend fallback dataset." />
-    <Panel title="Instrument watchlist" subtitle="Starred instruments are saved to your account." action={<div className="search-field"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search instruments" /></div>}>
+    <PageHeader title="Market watch" description="Live prices where supported by the provider, with a backend fallback." />
+    <Panel title="Instrument watchlist" subtitle="Live or fallback quotes. Starred instruments are saved to your account." action={<div className="search-field"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search instruments" /></div>}>
       {loading ? <p className="muted">Loading quotes…</p> : (
         <div className="market-watch-list">
           {filtered.map((item) => (
