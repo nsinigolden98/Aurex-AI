@@ -68,3 +68,33 @@ export interface EconomicCalendarResponse {
   } | null;
 }
 export interface RiskSettings { riskPerTrade: number; dailyLossLimit: number; maxOpenTrades: number; maxDrawdown: number; paperTrading: boolean; }
+
+export interface WorkspaceSignal {
+  id: string;
+  pair: string;
+  direction: string;
+  timeframe: string;
+  entry: number;
+  stopLoss: number;
+  takeProfits: number[];
+  confidence: number;
+  strategy: string;
+  rationale: string;
+  status: string;
+  riskReward: string;
+  createdAt: string;
+}
+export interface WorkspaceStrategy { id: string; name: string; description: string; category: string; enabled: boolean; }
+export interface AutomationSettings { enabled: boolean; run_time: string; timezone: string; frequency: string; mode: string; }
+export interface WatchlistItem { symbol: string; created_at: string; }
+export interface MarketQuote { pair: string; name: string; price: number; change: number; spread: string; }
+export interface CandlePoint { time: string; price: number; }
+export interface WorkspaceOverview {
+  total_signals: number;
+  active_signals: number;
+  strategies: number;
+  journal_entries: number;
+  notifications: number;
+  watchlist: number;
+  risk_per_trade: number | null;
+}

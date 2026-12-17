@@ -1,35 +1,46 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { PriceAlert, RiskSettings, Strategy, TradingSignal } from '@/types';
-import { defaultRisk, initialAlerts, initialSignals, initialStrategies } from '@/data/initialData';
-import { readStorage, writeStorage } from '@/utils/storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Strategy, TradingSignal } from '@/types';
+import { workspaceService } from '@/services/workspace.service';
 
 interface TradingContextValue {
   signals: TradingSignal[];
   setSignals: (value: TradingSignal[] | ((current: TradingSignal[]) => TradingSignal[])) => void;
   strategies: Strategy[];
   setStrategies: (value: Strategy[] | ((current: Strategy[]) => Strategy[])) => void;
-  alerts: PriceAlert[];
-  setAlerts: (value: PriceAlert[] | ((current: PriceAlert[]) => PriceAlert[])) => void;
-  risk: RiskSettings;
-  setRisk: (value: RiskSettings) => void;
+  refreshSignals: () => Promise<void>;
+  refreshStrategies: () => Promise<void>;
 }
 
 const TradingContext = createContext<TradingContextValue | undefined>(undefined);
 
 export function TradingProvider({ children }: { children: ReactNode }) {
-  const [signals, setSignals] = useState(() => readStorage('aurex_signals', initialSignals));
-  const [strategies, setStrategies] = useState(() => readStorage('aurex_strategies', initialStrategies));
-  const [alerts, setAlerts] = useState(() => readStorage('aurex_alerts', initialAlerts));
-  const [risk, setRisk] = useState(() => readStorage('aurex_risk', defaultRisk));
+  const [signals, setSignals] = useState<TradingSignal[]>([]);
+  const [strategies, setStrategies] = useState<Strategy[]>([]);
 
-  useEffect(() => writeStorage('aurex_signals', signals), [signals]);
-  useEffect(() => writeStorage('aurex_strategies', strategies), [strategies]);
-  useEffect(() => writeStorage('aurex_alerts', alerts), [alerts]);
-  useEffect(() => writeStorage('aurex_risk', risk), [risk]);
+  const refreshSignals = useCallback(async () => {
+    try {
+      setSignals(await workspaceService.listSignals());
+    } catch {
+      setSignals([]);
+    }
+  }, []);
+
+  const refreshStrategies = useCallback(async () => {
+    try {
+      setStrategies(await workspaceService.listStrategies());
+    } catch {
+      setStrategies([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSignals();
+    void refreshStrategies();
+  }, [refreshSignals, refreshStrategies]);
 
   const value = useMemo(
-    () => ({ signals, setSignals, strategies, setStrategies, alerts, setAlerts, risk, setRisk }),
-    [signals, strategies, alerts, risk],
+    () => ({ signals, setSignals, strategies, setStrategies, refreshSignals, refreshStrategies }),
+    [signals, strategies, refreshSignals, refreshStrategies],
   );
 
   return <TradingContext.Provider value={value}>{children}</TradingContext.Provider>;
