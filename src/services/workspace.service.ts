@@ -1,8 +1,9 @@
-import { apiRequest } from '@/api/client';
+import { API_BASE, apiRequest } from '@/api/client';
 import type {
   TradingSignal,
   AutomationSettings,
   CandlePoint,
+  InstrumentSearchItem,
   MarketQuote,
   WatchlistItem,
   WorkspaceOverview,
@@ -94,4 +95,28 @@ export const workspaceService = {
     apiRequest<CandlePoint[]>(`/api/v1/workspace/markets/candles/?symbol=${encodeURIComponent(symbol)}`),
 
   overview: () => apiRequest<WorkspaceOverview>('/api/v1/workspace/overview/'),
+
+  searchInstruments: (query: string) =>
+    apiRequest<InstrumentSearchItem[]>(
+      `/api/v1/workspace/markets/search/?q=${encodeURIComponent(query)}`,
+    ),
+
+  quoteForSymbol: (symbol: string) =>
+    apiRequest<MarketQuote>(
+      `/api/v1/workspace/markets/quote/?symbol=${encodeURIComponent(symbol)}`,
+    ),
+
+  marketStreamUrl: (): string => {
+    if (!API_BASE) throw new Error('API is not configured.');
+    const url = new URL('/api/v1/workspace/markets/stream/', API_BASE);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    return url.toString();
+  },
 };
+
+export function formatPrice(value: number, maxDecimals = 5): string {
+  return value
+    .toFixed(maxDecimals)
+    .replace(/(\.\d*?)0+$/, '$1')
+    .replace(/\.$/, '');
+}

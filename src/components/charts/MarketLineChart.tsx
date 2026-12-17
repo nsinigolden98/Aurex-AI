@@ -1,6 +1,7 @@
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { chartData } from '@/data/marketData';
 import type { CandlePoint } from '@/types';
+import { formatPrice } from '@/services/workspace.service';
 
 export function MarketLineChart({ data = chartData }: { data?: CandlePoint[] }) {
   return (
@@ -15,7 +16,7 @@ export function MarketLineChart({ data = chartData }: { data?: CandlePoint[] }) 
           </defs>
           <CartesianGrid stroke="#202b3d" strokeDasharray="3 5" vertical={false} />
           <XAxis dataKey="time" tick={{ fill: '#718096', fontSize: 10 }} axisLine={false} tickLine={false} interval={5} />
-          <YAxis domain={['dataMin - 0.001', 'dataMax + 0.001']} tick={{ fill: '#718096', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(value: number) => value.toFixed(3)} />
+          <YAxis domain={['dataMin - 0.001', 'dataMax + 0.001']} tick={{ fill: '#718096', fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={(value: number) => formatPrice(value)} />
           <Tooltip contentStyle={{ background: '#111a29', border: '1px solid #27354a', borderRadius: 10, color: '#fff' }} labelStyle={{ color: '#9eacbf' }} />
           <Area type="monotone" dataKey="price" stroke="#43d6ad" strokeWidth={2} fill="url(#priceFill)" />
         </AreaChart>

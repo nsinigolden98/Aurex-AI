@@ -9,7 +9,7 @@ import { MarketTable } from '@/components/market/MarketTable';
 import { SignalCard } from '@/components/signals/SignalCard';
 import { useTrading } from '@/context/TradingContext';
 import { workspaceService } from '@/services/workspace.service';
-import type { CandlePoint, MarketQuote, WorkspaceOverview } from '@/types';
+import type { CandlePoint, MarketQuote, PriceUpdate, WorkspaceOverview } from '@/types';
 
 export function OverviewPage() {
   const { signals } = useTrading();
@@ -32,6 +32,24 @@ export function OverviewPage() {
       })
       .catch(() => {});
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let socket: WebSocket;
+    try {
+      socket = new WebSocket(workspaceService.marketStreamUrl());
+    } catch {
+      return;
+    }
+    socket.onmessage = (event: MessageEvent<string>) => {
+      try {
+        const update = JSON.parse(event.data) as PriceUpdate;
+        setQuotes((current) => current.map((item) => (item.pair === update.symbol ? { ...item, price: update.price } : item)));
+      } catch {
+        // ignore malformed frames
+      }
+    };
+    return () => socket.close();
   }, []);
 
   const mainQuote = quotes.find((item) => item.pair === 'EUR/USD');

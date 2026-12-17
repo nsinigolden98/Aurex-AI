@@ -60,3 +60,9 @@
 .support-reply-form textarea:focus{border-color:#4b9e8a;box-shadow:0 0 0 3px #43d6ad13}
 @media(max-width:900px){.support-workspace{grid-template-columns:1fr}.notification-actions{justify-content:flex-start}}
 @media(max-width:560px){.notification-actions{width:100%}.notification-actions .button{font-size:9px;padding:8px}.notification-row{flex-wrap:wrap}.notification-content{min-width:calc(100% - 52px)}.notification-row>button{margin-left:47px}.support-ticket-card{gap:8px}.support-ticket-card .support-status{font-size:7px;padding:4px 6px}.support-message{max-width:96%}}
+.search-results{display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:260px;overflow:auto;border:1px solid #2a394e;border-radius:8px;background:#0b1421;padding:5px}
+.search-results button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:#e6edf6;padding:8px 10px;border-radius:6px;cursor:pointer}
+.search-results button:hover{background:#152234}
+.search-results button b{font-size:10px;min-width:90px}
+.search-results button small{flex:1;font-size:9px;color:#97a8bd}
+.search-results button span{font-size:8px;color:#6f8299;text-transform:uppercase}

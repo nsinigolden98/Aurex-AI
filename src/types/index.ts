@@ -98,3 +98,6 @@ export interface WorkspaceOverview {
   watchlist: number;
   risk_per_trade: number | null;
 }
+
+export interface InstrumentSearchItem { symbol: string; description: string; display_symbol: string; kind: string; }
+export interface PriceUpdate { symbol: string; price: number; timestamp: string; }
