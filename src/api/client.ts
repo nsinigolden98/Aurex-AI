@@ -1,6 +1,4 @@
 /** Shared API client for the documented Aurex AI backend endpoints. */
-import { getAccessToken, getRefreshToken, saveTokens } from './tokens';
-
 const configuredBase = import.meta.env.VITE_API_BASE as string | undefined;
 export const API_BASE = configuredBase?.replace(/\/+$/, '') ?? '';
 
@@ -40,8 +38,7 @@ let refreshInFlight: Promise<boolean> | null = null;
 /**
  * The documented CSRF endpoint issues a cookie and returns { message }.
  * The browser handles the cookie; this client does not expect a csrf_token
- * JSON field. Authentication cookies are readable only in the temporary
- * cross-origin compatibility mode and are sent explicitly as headers.
+ * JSON field or read the HttpOnly authentication cookies.
  */
 export async function ensureCsrf(): Promise<void> {
   if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
@@ -82,21 +79,10 @@ async function refreshSession(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
-      const refreshToken = getRefreshToken();
-      const headers = new Headers({ Accept: 'application/json' });
-      if (refreshToken) headers.set('X-Refresh-Token', refreshToken);
-      const accessToken = getAccessToken();
-      if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+      await ensureCsrf();
       const response = await fetch(`${API_BASE}/api/v1/auth/refresh/`, {
-        method: 'POST', credentials: 'include', headers,
+        method: 'POST', credentials: 'include', headers: { Accept: 'application/json' },
       });
-      if (response.ok) {
-        const payload = await readPayload(response);
-        if (payload && typeof payload === 'object') {
-          const data = payload as { access_token?: string; refresh_token?: string };
-          saveTokens(data.access_token, data.refresh_token);
-        }
-      }
       return response.ok;
     } catch { return false; }
   })().finally(() => { refreshInFlight = null; });
@@ -111,10 +97,6 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const authPath = AUTH_PATHS.has(normalizedPath.split('?')[0]);
   const headers = new Headers(init.headers);
   headers.set('Accept', 'application/json');
-  if (!headers.has('Authorization')) {
-    const accessToken = getAccessToken();
-    if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
-  }
   if (init.body !== undefined && init.body !== null && typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
@@ -124,8 +106,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   if (
     isUnsafeMethod &&
     normalizedPath !== '/api/v1/auth/csrf/' &&
-    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0]) &&
-    !headers.has('Authorization')
+    !CSRF_EXEMPT_PATHS.has(normalizedPath.split('?')[0])
   ) {
     await ensureCsrf();
   }
@@ -154,7 +135,5 @@ export function notificationsWebSocketUrl(): string {
   if (!API_BASE) throw new ApiError('API is not configured. Set VITE_API_BASE to the backend URL.', 0);
   const url = new URL('/api/v1/notifications/ws/', API_BASE);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  const accessToken = getAccessToken();
-  if (accessToken) url.searchParams.set('access_token', accessToken);
   return url.toString();
 }
